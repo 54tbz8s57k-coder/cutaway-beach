@@ -582,7 +582,7 @@ const params = {
   clouds: 0.05, cloudSpeed: 1.0, fogThick: 0.6, seaweed: 0, kelpForest: 0.55, debris: 1,
   scale: 1.0, autoScale: true, caustics: true, particles: true, backdrop: 'studio', volume: 0.7, taa: true, extras: false,
 };
-if (MOBILE) Object.assign(params, { scale: 0.6, caustics: false, particles: false });   // (both can be turned back on in Look)
+if (MOBILE) Object.assign(params, { scale: 0.85, caustics: false, particles: false });   // (both can be turned back on in Look)
 const audio = new BeachAudio();
 // audio.update only runs from frame(), which stalls in a hidden tab: without this the sound would hold its last levels for as long as the tab is hidden
 document.addEventListener('visibilitychange', () => { if (audio.ctx) { if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); } });
@@ -1643,11 +1643,17 @@ let traceW = 0, traceH = 0, hdr, depthT, taaT = [], G2, bloomT = [], bloomQ = [1
 let hdrA, uwA, uwB;   // two-pass scene: the air kernel's colour and its hand-over of the view into the water
 // dynamic resolution and frame pacing (see the end of frame())
 let dynScale = 1, dynT = 0, pace2 = false, paceTick = 0;
-const mob = { t: 0, ft: 16.7, slow: 0, fast: 0 };   // phones: smoothed frame time (ms) and how long it has been slow / fast
+const mob = { t: 0, ft: 16.7, slow: 0, fast: 0, showUntil: 10000, taps: [], el: null };   // phones: smoothed frame time (ms), how long slow / fast, the readout
+const MOB_STEPS = 6;   // phones: at most 6 shallow-water substeps a frame (~16 ms there, was 30 = ~79 ms); the step itself (DT) is unchanged, so waves run slower than real time instead of the frame stalling
+const DRAW_CATS = ['trace', 'water view', 'sky view', 'fog', 'taa', 'present', 'particles'];   // passes whose cost follows the traced size
+if (MOBILE) addEventListener('touchend', (e) => {   // triple tap: show the fps / render-scale readout again for 10 s
+  const t = performance.now(); mob.taps = mob.taps.filter((x) => t - x < 600); mob.taps.push(t);
+  if (mob.taps.length >= 3) { mob.taps = []; mob.showUntil = t + 10000; }
+}, { passive: true });
 let taaReset = true;/*PT*/
 let PT = null, ptSkip = false, ptFrozen = false, ptNoPost = false;   // path tracer hooks (pt/pt.js); all inert on the ray tracer/*PT*/
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1 : 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr * captureMul));
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr * captureMul));
   // (assigning either one, even the same value, replaces the drawing buffer and can lose the frame just drawn;
@@ -1914,7 +1920,7 @@ function frameBody(now) {
   let steps = 0;
   if (!paused) {
     // catchUp (debug/capture): keep sim time real-time even when the browser throttles frames
-    const cap = params.catchUp ? Math.ceil(params.catchUp / DT) : MAX_STEPS;
+    const cap = params.catchUp ? Math.ceil(params.catchUp / DT) : (MOBILE ? MOB_STEPS : MAX_STEPS);
     simAcc += Math.min(rawDt, params.catchUp ? params.catchUp : 1 / 20) * params.speed;
     steps = Math.floor(simAcc / DT);
     if (steps > cap) { steps = cap; simAcc = 0; } else simAcc -= steps * DT;
@@ -2074,9 +2080,11 @@ function frameBody(now) {
     dispatch(enc, P.kelpUpdate, G.kelpUpdate, wgs(1024, 64), 1, 1, 'seaweed');
     enc.copyBufferToBuffer(B.kelpB, 0, B.kelpA, 0, B.kelpA.size);
   }
+  if (!MOBILE || (frameNo & 1) === 0) {   // phones: the seaweed map (twice the sim grid) is redrawn every 2nd frame
   enc.clearBuffer(B.kh); enc.clearBuffer(B.kd);
   dispatch(enc, P.kelpSplat, G.kelpSplat, 1024, 1, 1, 'seaweed');
   dispatch(enc, P.kelpResolve, G.kelpResolve, wgs(C.NX * 2, 16), wgs(C.NZ * 2, 16), 1, 'seaweed');
+  }
 
   dispatch(enc, P.pack, G.pack, wgs(C.NX, 16), wgs(C.NZ, 16), 1, 'foam+pack');
   dispatch(enc, P.bedFlow, G.bedFlow, wgs(C.NX / 2, 16), wgs(C.NZ / 2, 16), 1, 'bed');
@@ -2219,10 +2227,12 @@ function frameBody(now) {
       for (let i = 0; i < 2; i++) dispatch(enc, P.atmMS, GA.ms[i], wgs(64, 8), wgs(64, 8), 1, 'sky');
       atm.dirty = false;
     }
+    if (!MOBILE || frameNo % 4 === 0) {   // phones: the sky view and its map change slowly; refresh every 4th frame
     for (let i = 0; i < 2; i++) dispatch(enc, P.atmView, GA.view[i], wgs(256, 8), wgs(128, 8), 1, 'sky');
     dispatch(enc, P.atmSix, GA.sky, wgs(256, 8), wgs(128, 8), 1, 'sky');
     dispatch(enc, P.skyMapBake, GA.map, 32, 16, 1, 'sky');
     for (let i = 1; i <= 5; i++) dispatch(enc, P.skyMip, G.skyMip[i - 1], wgs(512 >> i, 8), wgs(256 >> i, 8), 1, 'sky');
+    }
     /*PT*/if (!ptSkip) /*PT*/dispatch(enc, P.trace, G2.trace, wgs(traceW, 8), wgs(traceH, 8), 1, 'trace');
     /*PT*/if (!ptSkip) /*PT*/dispatch(enc, P.uwTrace, G2.uw, wgs(checker ? Math.ceil(traceW / 2) : traceW, 8), wgs(traceH, 8), 1, 'water view');/*PT*/
     PT?.scene(enc);/*PT*/
@@ -2394,6 +2404,15 @@ function frameBody(now) {
 
   if (now - statT > 300) {
     statT = now;
+    if (MOBILE) {   // phones: a small fps / render-scale readout for 10 s after load and after a triple tap
+      if (!mob.el) { mob.el = document.createElement('div'); mob.el.setAttribute('aria-live', 'off');
+        Object.assign(mob.el.style, { position: 'fixed', left: 'calc(env(safe-area-inset-left) + 8px)', top: 'calc(env(safe-area-inset-top) + 8px)', zIndex: 9,
+          font: '11px/1.3 ui-monospace, monospace', color: '#fff', background: 'rgba(0,0,0,0.55)', padding: '3px 6px', borderRadius: '6px', pointerEvents: 'none' });
+        document.body.appendChild(mob.el); }
+      const on = performance.now() < mob.showUntil;
+      mob.el.style.display = on ? 'block' : 'none';
+      if (on) mob.el.textContent = `${fpsSmooth.toFixed(0)} fps · ${mob.ft.toFixed(0)} ms · scale ${(params.scale * dynScale).toFixed(2)} · ${traceW}×${traceH} · DPR ${Math.min(window.devicePixelRatio || 1, 2)} · sim ${steps}`;
+    }
     const gpu = Object.entries(prof.ms);
     const tot = gpu.reduce((s, [, v]) => s + v, 0);
     const gpuTxt = gpu.length ? ` · GPU ${tot.toFixed(1)} ms (` + gpu.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') + ')' : '';
@@ -2404,15 +2423,20 @@ function frameBody(now) {
   dynT += rawDt;
   if (photo.on || INSPECT) { if (dynScale !== 1) { dynScale = 1; resize(); } pace2 = false; }   // (full resolution for photos and inspection)
   else if (MOBILE && params.autoScale) {
-    // phones have no GPU timer, so the frame's own time decides: over 33 ms for 2 s steps the traced size down
-    // (floor 0.45 of the screen), under 22 ms for 4 s steps it up (ceiling 0.8); no half-rate pacing
+    // phones: with a GPU timer, the draw passes alone decide (the sim does not shrink with resolution): over 18 ms for 2 s
+    // steps the traced size down to 0.6, under 11 ms for 4 s up to 1.0. Without one, the frame time decides, floor 0.7,
+    // ceiling 0.9. No half-rate pacing.
     pace2 = false;
     mob.t += rawDt; mob.ft += (rawDt * 1000 - mob.ft) * 0.1;
-    mob.slow = mob.ft > 33 ? mob.slow + rawDt : 0;
-    mob.fast = mob.ft < 22 ? mob.fast + rawDt : 0;
+    const timed = performance.now() - (prof.t || 0) < 500 && Object.keys(prof.ms).length > 0;
+    const draw = timed ? DRAW_CATS.reduce((s, k) => s + (prof.ms[k] || 0), 0) : 0;
+    const hiT = timed ? 18 : 33, loT = timed ? 11 : 22, lo = timed ? 0.6 : 0.7, hi = timed ? 1.0 : 0.9;
+    const ms = timed ? draw : mob.ft;
+    mob.slow = ms > hiT ? mob.slow + rawDt : 0;
+    mob.fast = ms < loT ? mob.fast + rawDt : 0;
     const eff = params.scale * dynScale;
-    if (mob.t > 3 && mob.slow > 2 && eff > 0.455) { dynScale = Math.max(0.45, Math.round((eff - 0.05) * 20) / 20) / params.scale; mob.slow = mob.fast = 0; resize(); }
-    else if (mob.t > 3 && mob.fast > 4 && eff < 0.795) { dynScale = Math.min(0.8, Math.round((eff + 0.05) * 20) / 20) / params.scale; mob.slow = mob.fast = 0; resize(); }
+    if (mob.t > 3 && mob.slow > 2 && eff > lo + 0.005) { dynScale = Math.max(lo, Math.round((eff - 0.05) * 20) / 20) / params.scale; mob.slow = mob.fast = 0; resize(); }
+    else if (mob.t > 3 && mob.fast > 4 && eff < hi - 0.005) { dynScale = Math.min(hi, Math.round((eff + 0.05) * 20) / 20) / params.scale; mob.slow = mob.fast = 0; resize(); }
   }
   else if (params.autoScale && dynT > 1 && performance.now() - (prof.t || 0) < 500) {
     const gpu = Object.values(prof.ms).reduce((a, b) => a + b, 0);
