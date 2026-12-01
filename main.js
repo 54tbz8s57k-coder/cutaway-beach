@@ -17,6 +17,9 @@ const DBG = Object.fromEntries([...new URLSearchParams(location.search)].map(([k
 // trip counts of the tracer's marches, passed in as uniforms (RU.lim): a knob for experiments (__beach.lim);
 // measured the same compile and frame time as literal bounds
 const LIM = { marchAir: 400, underwater: 160, softShadow: 32, marchRocks: 48, marineSnow: 28, ropeShadow: 24, shellCells: 14, shellSamples: 20 };
+// phones and tablets (a touch pointer): cheaper march caps, lower resolution, frame-time-driven scaling (see frameBody)
+const MOBILE = matchMedia('(pointer: coarse)').matches;
+if (MOBILE) Object.assign(LIM, { marchAir: 260, underwater: 104, softShadow: 18, marchRocks: 32, marineSnow: 14, ropeShadow: 12, shellSamples: 12 });
 const C = { NX: 480, NZ: 1600, W: 12, L: 40, RR: 96, RK: 4, PM: 2, MAXR: 12, NPART: 524288,
   // kelp forest: frond slots, chain nodes per frond, blade slots; voxel grid (0.2 m) and its capacity
   KNF: 320, KMAXN: 32, KNB: 8192, KGX: 65, KGY: 17, KGZ: 65, KG_CAP: 256 };
@@ -73,8 +76,6 @@ device.lost.then((info) => {
   box.append(document.createElement('br'), reload);
 });
 
-const info = adapter.info || {};
-$('gpu').textContent = [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'WebGPU';
 
 // ------------------------------------------------------------------ pipelines
 // Baked animal models: none in this release, so every creature keeps its procedural shape and skin
@@ -581,6 +582,7 @@ const params = {
   clouds: 0.05, cloudSpeed: 1.0, fogThick: 0.6, seaweed: 0, kelpForest: 0.55, debris: 1,
   scale: 1.0, autoScale: true, caustics: true, particles: true, backdrop: 'studio', volume: 0.7, taa: true, extras: false,
 };
+if (MOBILE) Object.assign(params, { scale: 0.6, caustics: false, particles: false });   // (both can be turned back on in Look)
 const audio = new BeachAudio();
 // audio.update only runs from frame(), which stalls in a hidden tab: without this the sound would hold its last levels for as long as the tab is hidden
 document.addEventListener('visibilitychange', () => { if (audio.ctx) { if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); } });
@@ -689,6 +691,7 @@ document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => setT
 setTab(store.get('tab', 'scene'));
 $('tCaustics').onchange = (e) => (params.caustics = e.target.checked);
 $('tParticles').onchange = (e) => (params.particles = e.target.checked);
+$('tCaustics').checked = params.caustics; $('tParticles').checked = params.particles;
 $('tSky').onchange = (e) => (params.backdrop = e.target.checked ? 'sky' : 'studio');
 $('tSound').onchange = (e) => { audio.start(); audio.setEnabled(e.target.checked); };
 // browsers only allow audio after a user gesture: start on the first interaction
@@ -943,7 +946,9 @@ $('sunToday').onclick = () => { sunView(); setSunsetDay(window.LJSunset.dayInLaJ
 $('sunAny').onclick = () => { sunView(); setSunsetDay(window.LJSunset.dayInLaJolla() - 1 - Math.floor(Math.random() * 3650)); };
 $('sunDate').onchange = (e) => { const t = Date.parse(e.target.value); if (t) setSunsetDay(Math.floor(t / 864e5)); };
 $('sitBtn').onclick = sitDown;
-$('hidePanel').onclick = () => document.body.classList.toggle('nopanel');
+$('hidePanel').onclick = () => { document.body.classList.toggle('nopanel'); document.body.classList.remove('mpanel'); $('settingsBtn').setAttribute('aria-expanded', 'false'); };
+// phones and narrow windows: the panel starts shut; the round Settings button opens and shuts it
+$('settingsBtn').onclick = () => { const open = document.body.classList.toggle('mpanel'); $('settingsBtn').setAttribute('aria-expanded', String(open)); };
 
 // ------------------------------------------------------------------ rocks
 const rocks = [
@@ -1610,6 +1615,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'w') rogue();
   if (e.key === 'p') photoEnter();
   if (e.key === 'b') sitDown();
+  if (e.key === 'i') document.body.classList.toggle('stats');
 });
 
 // ------------------------------------------------------------------ render targets
@@ -1617,10 +1623,11 @@ let traceW = 0, traceH = 0, hdr, depthT, taaT = [], G2, bloomT = [], bloomQ = [1
 let hdrA, uwA, uwB;   // two-pass scene: the air kernel's colour and its hand-over of the view into the water
 // dynamic resolution and frame pacing (see the end of frame())
 let dynScale = 1, dynT = 0, pace2 = false, paceTick = 0;
+const mob = { t: 0, ft: 16.7, slow: 0, fast: 0 };   // phones: smoothed frame time (ms) and how long it has been slow / fast
 let taaReset = true;/*PT*/
 let PT = null, ptSkip = false, ptFrozen = false, ptNoPost = false;   // path tracer hooks: no path tracer in this release, so all stay inert/*PT*/
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1 : 2);
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr * captureMul));
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr * captureMul));
   // (assigning either one, even the same value, replaces the drawing buffer and can lose the frame just drawn;
@@ -2376,6 +2383,17 @@ function frameBody(now) {
   // result) and more again when there is headroom; 10% steps, at most one a second, slower to rise
   dynT += rawDt;
   if (photo.on || INSPECT) { if (dynScale !== 1) { dynScale = 1; resize(); } pace2 = false; }   // (full resolution for photos and inspection)
+  else if (MOBILE && params.autoScale) {
+    // phones have no GPU timer, so the frame's own time decides: over 33 ms for 2 s steps the traced size down
+    // (floor 0.45 of the screen), under 22 ms for 4 s steps it up (ceiling 0.8); no half-rate pacing
+    pace2 = false;
+    mob.t += rawDt; mob.ft += (rawDt * 1000 - mob.ft) * 0.1;
+    mob.slow = mob.ft > 33 ? mob.slow + rawDt : 0;
+    mob.fast = mob.ft < 22 ? mob.fast + rawDt : 0;
+    const eff = params.scale * dynScale;
+    if (mob.t > 3 && mob.slow > 2 && eff > 0.455) { dynScale = Math.max(0.45, Math.round((eff - 0.05) * 20) / 20) / params.scale; mob.slow = mob.fast = 0; resize(); }
+    else if (mob.t > 3 && mob.fast > 4 && eff < 0.795) { dynScale = Math.min(0.8, Math.round((eff + 0.05) * 20) / 20) / params.scale; mob.slow = mob.fast = 0; resize(); }
+  }
   else if (params.autoScale && dynT > 1 && performance.now() - (prof.t || 0) < 500) {
     const gpu = Object.values(prof.ms).reduce((a, b) => a + b, 0);
     if (gpu > 15 && dynScale > 0.65) { dynScale = Math.round((dynScale - 0.1) * 10) / 10; dynT = 0; resize(); }

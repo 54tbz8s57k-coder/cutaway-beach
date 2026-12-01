@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cutaway Beach</title>
 <style>
   :root { --panel: rgba(14, 18, 22, 0.78); --line: rgba(255,255,255,0.08); --text: #dfe7ec; --dim: #8b99a3; --accent: #4fd1c5; }
@@ -17,7 +17,6 @@
   body.nopanel #panel { display: none; }
   #panelHead { padding: 12px 14px 8px; }
   h1 { font-size: 14px; margin: 0 0 2px; letter-spacing: 0.02em; }
-  #gpu { color: var(--dim); font-size: 11px; }
 
   #presets { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
   .chip { background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 4px 10px;
@@ -65,6 +64,8 @@
   #tools > #addBtn { position: relative; }
 
   #stats { position: fixed; left: 12px; bottom: 10px; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+  #stats { display: none; }
+  body.stats #stats { display: block; }   /* debug line: I shows it */
   #help { position: fixed; right: 12px; bottom: 10px; color: var(--dim); font-size: 11px; text-align: right; text-shadow: 0 1px 2px #000; }
   #err { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80vw; max-height: 70vh; overflow: auto;
     background: #2a1215; border: 1px solid #a33; color: #fbb; padding: 14px 16px; border-radius: 10px; white-space: pre-wrap; font: 12px/1.4 ui-monospace, Consolas, monospace; z-index: 10; }
@@ -75,6 +76,7 @@
   .sunHead { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
   .sunRow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   #sunDate { background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 11px; color-scheme: dark; }
+  .dateLbl { color: var(--dim); font-size: 11px; margin-left: 4px; }
   #sunName { font-size: 12px; margin-top: 4px; opacity: .85; }
   /* how hard a kelp leaf is being pulled */
   #leafBar { position: fixed; display: none; width: 48px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.25); pointer-events: none; z-index: 20; }
@@ -110,6 +112,38 @@
   #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
 
   @media (max-width: 640px) { #panel { width: calc(100% - 24px); top: auto; bottom: 34px; max-height: 50%; } }
+  /* phones, tablets and narrow windows: panel behind a Settings button, tools as one scrolling row at the bottom */
+  #settingsBtn { display: none; }
+  @media (pointer: coarse), (max-width: 819px) {
+    #settingsBtn { display: grid; place-items: center; position: fixed; top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 10px);
+      width: 44px; height: 44px; padding: 0; border-radius: 50%; z-index: 6; }
+    body.mpanel #settingsBtn { border-color: var(--accent); color: var(--accent); }
+    #panel { display: none; left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); width: auto; top: auto;
+      bottom: calc(env(safe-area-inset-bottom) + 72px); max-height: calc(100% - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; z-index: 5; }
+    body.mpanel #panel { display: flex; }
+    #panel .tab { overflow: visible; }
+    #panel button, #panel .chip, #sunDate, #hint button, #photoBar button, #addMenu button { min-height: 44px; }
+    #panel .chip { padding: 4px 14px; }
+    .toggles label, #photoBar label { min-height: 44px; display: flex; align-items: center; gap: 6px; }
+    .row input[type=range] { height: 32px; }
+    #tools { top: auto; left: 0; right: 0; bottom: 0; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
+      padding: 8px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+      background: rgba(14, 18, 22, 0.72); border-top: 1px solid var(--line); scrollbar-width: none; -webkit-overflow-scrolling: touch; z-index: 4; }
+    #tools::-webkit-scrollbar { display: none; }
+    #tools > button, #brushes, #brushes button { flex: none; }
+    #tools > button, #brushes button { min-height: 44px; min-width: 44px; white-space: nowrap; }
+    #tools kbd, #tools hr { display: none; }
+    #addMenu { position: fixed; left: calc(env(safe-area-inset-left) + 8px); top: auto; bottom: calc(env(safe-area-inset-bottom) + 72px);
+      max-height: 50vh; overflow-y: auto; z-index: 7; }
+    #stats, #help { display: none !important; }
+    #hint { bottom: calc(env(safe-area-inset-bottom) + 76px); max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+    body.mpanel #hint { display: none; }
+    #soundHint { top: calc(env(safe-area-inset-top) + 14px); max-width: calc(100% - 132px); text-align: center; }
+    #photoBar { bottom: calc(env(safe-area-inset-bottom) + 12px); max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; }
+    #title { bottom: calc(env(safe-area-inset-bottom) + 96px); width: calc(100% - 32px); }
+    #title .t1 { font-size: 28px; }
+  }
 </style>
 </head>
 <body class="intro">
@@ -138,14 +172,14 @@
   <button id="photoBtn">Photo mode<kbd>P</kbd></button>
 </div>
 
+<button id="settingsBtn" class="ui" aria-label="Settings" aria-controls="panel" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/><circle cx="13" cy="10" r="1.8" fill="currentColor"/><circle cx="9" cy="15" r="1.8" fill="currentColor"/></svg></button>
 <div id="panel" class="ui">
   <div id="panelHead">
     <h1>Cutaway Beach</h1>
-    <div id="gpu"></div>
   </div>
   <div id="sunsetBar">
     <div class="sunHead">Tonight's sunset</div>
-    <div class="sunRow"><button id="sunToday" class="chip" title="Today's sunset weather, then watch it set and turn to night">Today</button><button id="sunAny" class="chip" title="Another day from the last ten years">Another day</button><input id="sunDate" type="date" aria-label="Sunset date"></div>
+    <div class="sunRow"><button id="sunToday" class="chip" title="Today's sunset weather, then watch it set and turn to night">Today</button><button id="sunAny" class="chip" title="Another day from the last ten years">Another day</button><label class="dateLbl" for="sunDate">or pick a date</label><input id="sunDate" type="date"></div>
     <div id="sunName">Choose a day</div>
   </div>
   <div id="presets"></div>
@@ -171,7 +205,7 @@
 </div>
 
 <div id="stats" class="ui"></div>
-<div id="help" class="ui">Right-drag orbit · Middle-drag pan · Wheel zoom · Space pause · H hide panel · U hide all · B sit on beach</div>
+<div id="help" class="ui">Right-drag orbit · Middle-drag pan · Wheel zoom · Space pause · H hide panel · U hide all · B sit on beach · I stats</div>
 <div id="soundHint" class="ui">Click anywhere to turn on sound</div>
 <div id="leafBar"><i></i></div>
 <div id="hint"><span id="hintText"></span><span class="step" id="hintStep"></span><button id="hintSkip">Skip tips</button></div>
