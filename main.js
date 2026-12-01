@@ -680,6 +680,26 @@ addHTML('play', `<div class="toggles"><label><input type="checkbox" id="tSound" 
     <button id="tipsAgain">Show tips again</button>
   </div>`);
 $('tTaa').onchange = (e) => { params.taa = e.target.checked; };/*PT*/
+// the Render menu: the path tracer is its own lazily loaded module, nothing of it exists until first asked for
+addHTML('look', `<h3>Render</h3>
+  <div class="btnrow" id="renderMenu"><button data-mode="rt" class="on">Ray tracer</button><button data-mode="ref">Path tracer (still)</button></div>
+  <p class="note" id="renderNote"></p>`);
+let ptAsked = false;   // nothing of the module loads until Still is first asked for. Not PT: that is set only once Still is running, and a click on Ray tracer during the change must reach the module
+let ptFailed = false;   // the last change of mode put its error on screen; the next one that works takes it off
+let ptImport = null;   // one import shared by all clicks: separate ones resolve out of click order while the file is still being fetched, and Still then Ray tracer ended in Still
+async function ptSetMode(mode) {
+  if (mode === 'rt' && !ptAsked) return;
+  ptAsked = true;
+  try {
+    const m = await (ptImport || (ptImport = import('./pt/pt.js')));
+    await m.setMode(window.__beach.pt, mode);
+    // clicks during a change share it, so the menu shows where it ended and not what this click asked for
+    document.querySelectorAll('#renderMenu button').forEach((b) => b.classList.toggle('on', b.dataset.mode === window.__pt.mode));
+    if (ptFailed) { ptFailed = false; $('err').textContent = ''; $('err').style.display = 'none'; }
+  } catch (e) { ptImport = null; ptFailed = true; fail(String(e.message || e)); }   // (a rejected import must not be kept: the next click tries again)
+}
+document.querySelectorAll('#renderMenu button[data-mode]').forEach((b) => (b.onclick = () => ptSetMode(b.dataset.mode)));/*PT*/
+if (MOBILE) $('renderMenu').style.display = 'none';   // phones: ray tracer only (the path tracer stalls them)
 // tabs (remembered while the page is open; nothing is stored in the browser)
 const store = (() => { const m = new Map(); return { get: (k, d) => (m.has(k) ? m.get(k) : d), set: (k, v) => { m.set(k, v); } }; })();
 function setTab(name) {
@@ -1625,7 +1645,7 @@ let hdrA, uwA, uwB;   // two-pass scene: the air kernel's colour and its hand-ov
 let dynScale = 1, dynT = 0, pace2 = false, paceTick = 0;
 const mob = { t: 0, ft: 16.7, slow: 0, fast: 0 };   // phones: smoothed frame time (ms) and how long it has been slow / fast
 let taaReset = true;/*PT*/
-let PT = null, ptSkip = false, ptFrozen = false, ptNoPost = false;   // path tracer hooks: no path tracer in this release, so all stay inert/*PT*/
+let PT = null, ptSkip = false, ptFrozen = false, ptNoPost = false;   // path tracer hooks (pt/pt.js); all inert on the ray tracer/*PT*/
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 1 : 2);
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr * captureMul));
@@ -2730,6 +2750,19 @@ window.__beach.bench = bench;
 window.__beach.setPaused = setPaused;
 // (read-only handles for tools/recorder.js, the report's data recorder)
 window.__beach.dev = { device, B, T, C, N, SU, time: () => simTime, tide: () => tideNow };/*PT*/
+// what pt/pt.js needs from the host: handles and small setters, no behaviour of its own
+window.__beach.pt = {
+  P, V, B, T, C, SU, TU, device, params, life, cam, camS, camBasis, fov, dispatch, setPaused, setMode: ptSetMode, RUbuf, PUbuf, skyLUT, skyLUTv, linSamp, repSamp, B_rig, sandDetailV, duckColV, sharkColV, modelColV, modelSkinV, applyPreset, PRESETS, makeShaders: () => SH, compileMs,
+  get G2() { return G2; }, hdr: () => hdr, depth: () => depthT, taa: () => taaT, frameNo: () => frameNo, trace: () => [traceW, traceH], isPaused: () => paused, ae,
+  get PT() { return PT; }, set PT(v) { PT = v; },
+  get ptSkip() { return ptSkip; }, set ptSkip(v) { ptSkip = v; },
+  get ptFrozen() { return ptFrozen; }, set ptFrozen(v) { ptFrozen = v; },
+  get ptNoPost() { return ptNoPost; }, set ptNoPost(v) { ptNoPost = v; },
+  get dynScale() { return dynScale; }, set dynScale(v) { if (v !== dynScale) { dynScale = v; resize(); } },
+  get grainsUntil() { return grainsUntil; }, set grainsUntil(v) { grainsUntil = v; },
+  resetTaa: () => { taaReset = true; },
+};
+if (!MOBILE && new URLSearchParams(location.search).get('render') === 'ref') ptSetMode('ref');/*PT*/
 window.__beach.leaf = leaf;
 window.__beach.fog = fog; window.__beach.setFog = setFog; window.__beach.atm = atm; window.__beach.ae = ae; window.__beach.sunVec = () => skyState(params.time).sunTrue; window.__beach.sunTransmit = sunTransmit; window.__beach.setSunsetDay = setSunsetDay; window.__beach.sunset = sunset;
 // read the sky map at directions, for tests against the measured tables

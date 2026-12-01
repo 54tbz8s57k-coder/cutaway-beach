@@ -1,7 +1,7 @@
 {
  "about": "The publish record of public_cutaway/, written by tools/cutaway_publish.py. It lists every file except itself. No clock or machine detail is in it, so identical input gives identical bytes.",
  "budget_bytes": 35000000,
- "content_sha256": "60c2109f0f5b2ac9445eb14e2ede037e0062068f72b37a0f005c46c29d4f63e9",
+ "content_sha256": "ca38fe68bd0586ffd1058e20e83b139a7701a30ab67e9335c2b5df5387f38965",
  "files": [
   {
    "bytes": 2122,
@@ -58,15 +58,57 @@
    ]
   },
   {
-   "bytes": 174029,
+   "bytes": 176954,
    "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
    "path": "main.js",
-   "sha256": "270be2ff160f8a16382c02bea41eaa6386d3c1f9689d6031452e9c31a698e9d6",
+   "sha256": "9a022db13006869dc4862de13d93d6e8c3bdc247a44ed93ac0612c3f92bb47f2",
    "source": "main.js",
    "transforms": [
     "cutaway_main",
     "cutaway_public_ui_main",
     "cutaway_mobile_main"
+   ]
+  },
+  {
+   "bytes": 4249,
+   "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
+   "path": "pt/bench_scenes.js",
+   "sha256": "54e0818caeb147b7b97209310eef084af2e8e9bb22242068154c235ee8ffbf10",
+   "source": "pt/bench_scenes.js",
+   "transforms": []
+  },
+  {
+   "bytes": 86686,
+   "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
+   "path": "pt/cpu_ref.js",
+   "sha256": "1e9cff30438509b6738d061835a114aaecea0ca5dd2c0684d887a858285c0750",
+   "source": "pt/cpu_ref.js",
+   "transforms": []
+  },
+  {
+   "bytes": 19214,
+   "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
+   "path": "pt/kernels_ref.js",
+   "sha256": "c9d80938f2ec356d915a843983c57713ea6b4ed7c46f1d84dfcc7e0920564560",
+   "source": "pt/kernels_ref.js",
+   "transforms": []
+  },
+  {
+   "bytes": 3441,
+   "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
+   "path": "pt/lib.js",
+   "sha256": "4ec789cbc79ef41bf91a45ef7ddb5f0acb4bfd8c5f497519ac670fa41ce97a90",
+   "source": "pt/lib.js",
+   "transforms": []
+  },
+  {
+   "bytes": 51825,
+   "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
+   "path": "pt/pt.js",
+   "sha256": "5056cd0b9658071f0a683815d2ab4ccf3e01b0fcae6dbdaf844c19da1153a94c",
+   "source": "pt/pt.js",
+   "transforms": [
+    "cutaway_pt"
    ]
   },
   {
@@ -134,16 +176,25 @@
    "transforms": [
     "strip-jpeg-metadata"
    ]
+  },
+  {
+   "bytes": 4463,
+   "licence": "All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.",
+   "path": "world/wgsl_pick.js",
+   "sha256": "a746d43b30d4c1e70a81c09888cc000babc6ac34f2243274b82a6e442f1ab4dc",
+   "source": "world/wgsl_pick.js",
+   "transforms": []
   }
  ],
  "schema": 1,
- "total_bytes": 14485091,
+ "total_bytes": 14657894,
  "transforms": {
   "cutaway_index": "index.html: AI photo and Capture buttons removed (local enhancer, blob download); the one inline style attribute moved to a class so the CSP holds; U hides every overlay for filming.",
   "cutaway_life": "life.js: leopard shark and garibaldi taken off the sea-life spawn list (their models are not released); comments naming model folders reworded.",
-  "cutaway_main": "main.js: no model files are fetched (duck and shark grids replaced by in-page textures, MODELS empty, ?model override gone); save server, reference-photo compare, AI photo, capture download, path tracer and its Render menu removed; browser storage replaced by memory; U toggles all overlays.",
+  "cutaway_main": "main.js: no model files are fetched (duck and shark grids replaced by in-page textures, MODELS empty, ?model override gone); save server, reference-photo compare, AI photo, capture download removed; path tracer kept (Render menu, still only); browser storage replaced by memory; U toggles all overlays.",
   "cutaway_mobile_index": "index.html: on touch or narrow screens the panel starts shut behind a round Settings button, the tools become one scrolling row at the bottom (safe-area padded), stats and key hints are hidden, the tips bubble sits above the tools, touch targets are 44 px.",
   "cutaway_mobile_main": "main.js: on touch devices DPR capped at 1, render scale starts at 0.6, caustics and spray start off, march trip caps lowered, and resolution adapts from frame time (no GPU timer on phones): >33 ms for 2 s steps down to 0.45, <22 ms for 4 s steps up to 0.8. The Settings button opens and shuts the panel. Desktop unchanged.",
+  "cutaway_pt": "pt/pt.js: the save-server URL removed and saveBin stubbed to throw 'save: dev only', so the dev frame dump fails cleanly and nothing is posted anywhere.",
   "cutaway_public_ui_index": "index.html: the GPU/adapter name line removed (a fingerprint); the debug stats line hidden unless I is pressed; the date input given a visible label.",
   "cutaway_public_ui_main": "main.js: the adapter's vendor/architecture/description are no longer read or shown; I toggles the debug stats line.",
   "cutaway_shaders": "shaders.js: the rubber duck's bill and eyes painted procedurally (its scanned grids are not shipped); a comment naming the shark model's source reworded.",
