@@ -1,0 +1,25 @@
+All rights reserved, except the third-party parts named in this notice. You may open and run this page to view it. No other permission is given.
+
+La Jolla Sim: the cutaway beach, a WebGPU diorama of La Jolla Shores.
+
+No licence has been chosen for this page, its code or its shader text. Being able to read the files in your browser does not give you permission to copy, change, republish or reuse them.
+
+Third-party notices
+
+Two functions in shaders.js come from other people's published code. Their structure and numbers follow that code. They stay under their own licences, and the all-rights-reserved line above does not cover them.
+
+1. neutralTM in shaders.js: the Khronos PBR Neutral tone mapper, from the Khronos Group's ToneMapping repository on GitHub. Licence recorded as Apache License 2.0.
+
+2. agxTM in shaders.js: AgX (Blender's "AgX Base sRGB" view), using the matrices and 6th-order sigmoid of the three.js port, from the three.js repository on GitHub. Licence recorded as MIT. This page uses AgX for its default look.
+
+LICENCE TEXTS NOT YET VERIFIED: the licence names above have not yet been checked against the licence files in those repositories, and the full Apache License 2.0 and MIT texts and their copyright lines are not yet included here. They must be checked and added before this notice is final.
+
+Textures
+
+The four sand textures in textures/ (sand_01 and damp_sand, 2k colour and normal maps) are from Poly Haven (polyhaven.com) and are released there under CC0 (public domain dedication). Metadata was stripped from the copies here; the pixels are unchanged.
+
+Data
+
+sunset.js holds monthly aerosol statistics computed from the AERONET La_Jolla site record (Level 2.0). We thank the AERONET principal investigator for that site, R. Frouin, and the AERONET staff for establishing and maintaining the site and its data.
+
+Other comments in the code name published methods and their authors. Those lines are credits, and they grant nothing. A pattern search of these files found no other bundled third-party asset or code. A pattern search can miss things, and this notice is not a legal review.

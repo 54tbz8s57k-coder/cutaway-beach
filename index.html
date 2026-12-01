@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutaway Beach</title>
+<style>
+  :root { --panel: rgba(14, 18, 22, 0.78); --line: rgba(255,255,255,0.08); --text: #dfe7ec; --dim: #8b99a3; --accent: #4fd1c5; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050607; color: var(--text); font: 13px/1.35 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .ui { transition: opacity 0.8s ease; }
+  body.intro .ui, body.photo .ui { opacity: 0; pointer-events: none; }
+
+  #panel { position: fixed; top: 12px; right: 12px; width: 288px; max-height: calc(100% - 24px); display: flex; flex-direction: column;
+    background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  body.nopanel #panel { display: none; }
+  #panelHead { padding: 12px 14px 8px; }
+  h1 { font-size: 14px; margin: 0 0 2px; letter-spacing: 0.02em; }
+  #gpu { color: var(--dim); font-size: 11px; }
+
+  #presets { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
+  .chip { background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 4px 10px;
+    font: inherit; font-size: 11.5px; cursor: pointer; }
+  .chip:hover { border-color: rgba(255,255,255,0.25); }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+
+  #report { margin: 0 14px 10px; padding: 10px 12px; border-radius: 10px; background: linear-gradient(135deg, rgba(79,209,197,0.12), rgba(79,209,197,0.03));
+    border: 1px solid rgba(79,209,197,0.18); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  #report .big { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; }
+  #report .big b { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  #report .k { color: var(--dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #report .v { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  #report .barrel { color: var(--accent); }
+
+  #tabs { display: flex; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  #tabs button { flex: 1; background: none; border: 0; border-radius: 0; color: var(--dim); padding: 9px 0; font: inherit; font-weight: 600; cursor: pointer; backdrop-filter: none; text-align: center; }
+  #tabs button.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  .tab { display: none; padding: 4px 14px 14px; overflow-y: auto; }
+  .tab.on { display: block; }
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); margin: 14px 0 6px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 6px 0; }
+  .row output { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .row input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+  .toggles input { accent-color: var(--accent); }
+  .btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .note { color: var(--dim); font-size: 12px; line-height: 1.45; margin: 6px 0 0; font-weight: 400; }
+
+  #tools { position: fixed; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px;
+    font: inherit; cursor: pointer; backdrop-filter: blur(12px); text-align: left; }
+  button:hover { border-color: rgba(255,255,255,0.25); }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  #tools kbd { color: var(--dim); font-size: 11px; margin-left: 6px; }
+  #tools hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+  #brushes { display: flex; gap: 4px; }
+  #brushes button { flex: 1; padding: 5px 0; text-align: center; font-size: 12px; }
+  #addMenu { display: none; position: absolute; left: calc(100% + 8px); top: 0; flex-direction: column; gap: 4px; padding: 8px; min-width: 190px;
+    background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 10px; }
+  #addMenu.open { display: flex; }
+  #addMenu button { display: flex; justify-content: space-between; gap: 12px; backdrop-filter: none; }
+  #addMenu button:disabled { opacity: 0.4; cursor: default; }
+  #tools { position: fixed; }
+  #tools > #addBtn { position: relative; }
+
+  #stats { position: fixed; left: 12px; bottom: 10px; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
+  #help { position: fixed; right: 12px; bottom: 10px; color: var(--dim); font-size: 11px; text-align: right; text-shadow: 0 1px 2px #000; }
+  #err { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80vw; max-height: 70vh; overflow: auto;
+    background: #2a1215; border: 1px solid #a33; color: #fbb; padding: 14px 16px; border-radius: 10px; white-space: pre-wrap; font: 12px/1.4 ui-monospace, Consolas, monospace; z-index: 10; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); }
+
+  /* the day's sunset */
+  #sunsetBar { margin: 0 0 10px; }
+  .sunHead { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
+  .sunRow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #sunDate { background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 11px; color-scheme: dark; }
+  #sunName { font-size: 12px; margin-top: 4px; opacity: .85; }
+  /* how hard a kelp leaf is being pulled */
+  #leafBar { position: fixed; display: none; width: 48px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.25); pointer-events: none; z-index: 20; }
+  #leafBar i { display: block; height: 100%; width: 0; border-radius: 2px; }
+
+  /* first-use hints and the sound prompt */
+  #hint { position: fixed; left: 50%; bottom: 40px; transform: translate(-50%, 8px); opacity: 0; transition: opacity 0.5s, transform 0.5s;
+    background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 999px; padding: 8px 10px 8px 16px;
+    display: flex; align-items: center; gap: 10px; font-size: 13px; pointer-events: none; }
+  #hint.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  #hint .step { color: var(--dim); font-size: 11px; }
+  #hint button { padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+  #soundHint { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); color: var(--text); font-size: 12px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; pointer-events: none; }
+
+  /* intro title */
+  #title { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 1.4s ease; pointer-events: none;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.6); }
+  #title.show { opacity: 1; }
+  #title .t1 { font-size: 34px; font-weight: 300; letter-spacing: 0.04em; }
+  #title .t2 { font-size: 13px; color: #c9d6dc; letter-spacing: 0.18em; text-transform: uppercase; margin-top: 6px; }
+  #title .t3 { font-size: 11px; color: var(--dim); margin-top: 18px; }
+
+  /* photo mode bar */
+  #photoBar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: none; gap: 8px; align-items: center;
+    background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  body.photo #photoBar { display: flex; }
+  #photoBar label { color: var(--dim); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  #photoBar .primary { border-color: var(--accent); color: var(--accent); }
+  #report .wide { grid-column: 1 / -1; }
+  /* filming: U hides every overlay, U again brings them back */
+  body.film .ui, body.film #photoBar, body.film #hint, body.film #leafBar, body.film #soundHint, body.film #title { display: none !important; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+
+  @media (max-width: 640px) { #panel { width: calc(100% - 24px); top: auto; bottom: 34px; max-height: 50%; } }
+</style>
+</head>
+<body class="intro">
+<canvas id="c"></canvas>
+<div id="loading">Compiling shaders…</div>
+
+<div id="tools" class="ui">
+  <button data-tool="auto" title="Grab rocks, tap or drag water, drag sand to dig, drag empty space to orbit">Hand<kbd>Q</kbd></button>
+  <hr>
+  <button data-tool="orbit">Orbit<kbd>O</kbd></button>
+  <button data-tool="splash">Splash<kbd>S</kbd></button>
+  <button data-tool="stir">Stir water<kbd>D</kbd></button>
+  <button data-tool="draw">Dig in sand<kbd>F</kbd></button>
+  <button data-tool="leaf" title="Grab a kelp leaf and pull: the frond follows until it is taut. Tug too hard and the leaf tears off and drifts on its own">Pull kelp leaf<kbd>L</kbd></button>
+  <button data-tool="pour" title="Hold to pour a bucket of water onto the sand and watch it run down to the sea">Water bucket<kbd>G</kbd></button>
+  <button data-tool="sand" title="Hold to pour dry sand: it piles into a cone and avalanches at the angle of repose">Sand bucket<kbd>V</kbd></button>
+  <div id="brushes" title="Brush size for digging and pouring sand ([ and ] keys)">
+    <button data-w="0.05">S</button><button data-w="0.12" class="on">M</button><button data-w="0.25">L</button><button data-w="0.45">XL</button>
+  </div>
+  <button data-tool="move">Move rock<kbd>R</kbd></button>
+  <button id="addBtn">+ Add<kbd>A</kbd></button>
+  <div id="addMenu"></div>
+  <hr>
+  <button id="rogue">Rogue wave<kbd>W</kbd></button>
+  <button id="sitBtn" title="Sit on the sand and watch the surf">Sit on beach<kbd>B</kbd></button>
+  <button id="photoBtn">Photo mode<kbd>P</kbd></button>
+</div>
+
+<div id="panel" class="ui">
+  <div id="panelHead">
+    <h1>Cutaway Beach</h1>
+    <div id="gpu"></div>
+  </div>
+  <div id="sunsetBar">
+    <div class="sunHead">Tonight's sunset</div>
+    <div class="sunRow"><button id="sunToday" class="chip" title="Today's sunset weather, then watch it set and turn to night">Today</button><button id="sunAny" class="chip" title="Another day from the last ten years">Another day</button><input id="sunDate" type="date" aria-label="Sunset date"></div>
+    <div id="sunName">Choose a day</div>
+  </div>
+  <div id="presets"></div>
+  <button id="fogBtn" class="chip" title="A bank of sea fog forms offshore, comes in on the sea breeze and closes around the beach">Roll in sea fog</button>
+  <div id="report">
+    <div class="big"><b id="rSurf">–</b><span class="v" id="rSurfNote"></span></div>
+    <div><div class="k">Swell</div><div class="v" id="rSwell">–</div></div>
+    <div><div class="k">Tide</div><div class="v" id="rTide">–</div></div>
+    <div><div class="k">Time</div><div class="v" id="rTime">–</div></div>
+    <div><div class="k">Barrels</div><div class="v" id="rBarrel">–</div></div>
+    <div class="wide"><div class="k">Last sighting</div><div class="v" id="rSight">–</div></div>
+  </div>
+  <div id="tabs">
+    <button data-tab="scene">Scene</button>
+    <button data-tab="look">Look</button>
+    <button data-tab="play">Play</button>
+    <button data-tab="sandbox">Sandbox</button>
+  </div>
+  <div class="tab" id="tab-scene"></div>
+  <div class="tab" id="tab-look"></div>
+  <div class="tab" id="tab-play"></div>
+  <div class="tab" id="tab-sandbox"></div>
+</div>
+
+<div id="stats" class="ui"></div>
+<div id="help" class="ui">Right-drag orbit · Middle-drag pan · Wheel zoom · Space pause · H hide panel · U hide all · B sit on beach</div>
+<div id="soundHint" class="ui">Click anywhere to turn on sound</div>
+<div id="leafBar"><i></i></div>
+<div id="hint"><span id="hintText"></span><span class="step" id="hintStep"></span><button id="hintSkip">Skip tips</button></div>
+
+<div id="title">
+  <div class="t1">Cutaway Beach</div>
+  <div class="t2">Summer sunset</div>
+  <div class="t3">Click or press any key to begin</div>
+</div>
+
+<div id="photoBar">
+  <label><input type="checkbox" id="freeze" checked> Freeze time</label>
+  <button id="photoExit">Exit <kbd>Esc</kbd></button>
+</div>
+<div id="flash"></div>
+
+<pre id="err"></pre>
+<script>
+  // load scripts in order with a cache-busting stamp, so edits always show up on reload
+  // main.js says why the page failed once it is running, but it may be the file that failed, so this needs nothing from it
+  (function boot(files) {
+    let failed = false;
+    const say = (file, why) => {
+      failed = true;
+      const box = document.getElementById('err');
+      box.textContent = 'The beach could not start: ' + file + ' ' + why;
+      box.style.display = 'block';
+      document.getElementById('loading').style.display = 'none';
+    };
+    // a script that arrives but won't parse, or throws as it runs, still fires load: this comes first, and stops the chain
+    const onError = (e) => {
+      const file = String(e.filename).split('/').pop().split('?')[0];
+      if (files.includes(file)) say(file, e.message);
+    };
+    addEventListener('error', onError);
+    (function load(i) {
+      if (i === files.length) { removeEventListener('error', onError); return; }
+      const s = document.createElement('script');
+      s.src = files[i] + '?v=' + Date.now();
+      s.onload = () => { if (failed) removeEventListener('error', onError); else load(i + 1); };
+      s.onerror = () => { removeEventListener('error', onError); say(files[i], 'did not load: it is missing, or the server stopped.'); };
+      document.body.appendChild(s);
+    })(0);
+  })(['shaders.js', 'audio.js', 'life.js', 'rope.js', 'sunset.js', 'kelp_grow.js', 'main.js']);
+</script>
+</body>
+</html>
